@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Créateur de Carte TCG</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: grid;
+      grid-template-columns: 400px 1fr 400px;
+      gap: 30px;
+      padding: 30px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .formulaire, .card-management {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(10px);
+      max-height: calc(100vh - 60px);
+      overflow-y: auto;
+    }
+
+    .formulaire {
+      grid-column: 1;
+    }
+
+    h1, h3 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 25px;
+      font-weight: 300;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    h1 { font-size: 28px; }
+    h3 { font-size: 22px; margin-top: 0;}
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #555;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid #e1e5e9;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+      background: white;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      transform: translateY(-1px);
+    }
+
+    input[type="file"] {
+      padding: 8px;
+      background: #f8f9fa;
+      cursor: pointer;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+      font-family: inherit;
+    }
+
+    .attaque-form, .passif-form {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border: 1px solid #dee2e6;
+      position: relative;
+      transition: all 0.3s ease;
+    }
+
+    .attaque-form:hover, .passif-form:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .attaque-form h4, .passif-form h4 {
+      margin: 0 0 15px 0;
+      color: #495057;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+    
+    .btn-secondary {
+        background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+    }
+    
+    .btn-danger {
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+      padding: 8px 12px;
+      font-size: 12px;
+      width: auto;
+      margin: 0;
+      position: absolute;
+      top: 15px;
+      right: 15px;
+    }
+
+    canvas {
+      border-radius: 20px;
+      background: white;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+      max-width: 100%;
+      max-height: calc(100vh - 60px);
+      width: auto;
+      height: auto;
+      display: block;
+      margin: auto;
+      grid-column: 2;
+      align-self: center;
+      justify-self: center;
+    }
+
+    #listeCartes {
+      max-height: calc(100vh - 600px); /* Increased height */
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      margin-top: 10px;
+      padding: 10px;
+    }
+
+    .carte-item {
+      display: flex;
+      flex-wrap: wrap; /* Allow items to wrap */
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      border-bottom: 1px solid #eee;
+      position: relative; /* For positioning ID and delete button */
+    }
+
+    .carte-nom {
+      cursor: pointer;
+      color: #667eea;
+      text-decoration: underline;
+      font-weight: 500;
+      flex-grow: 1; /* Allow name to take available space */
+      margin-right: 10px; /* Space between name and buttons */
+    }
+    
+    .carte-id {
+        font-size: 0.8em;
+        color: #888;
+        position: absolute;
+        top: 5px;
+        right: 5px;
+    }
+
+    .carte-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .carte-actions button {
+        padding: 2px 6px; /* Fixed size for delete button */
+        font-size: 12px;
+        width: auto;
+        margin: 0;
+        margin-top: 5px; /* Space between ID and button */
+    }
+  </style>
+  <link rel="icon" type="image/png" href="assets/26_icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Ribeye&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="formulaire">
+    <form id="card-creator-form">
+      <button type="button" onclick="nouvelleCarte()" class="btn-secondary">Nouvelle Carte</button>
+      <label>Nom de la carte <input type="text" id="nom" /></label>
+      <label>Coût de base <input type="text" id="coutBase" placeholder="ex: 3, 1R, 2WB" value="0" /></label>
+      <label>Type
+        <select id="type">
+          <option>Créature</option>
+          <option>Objet</option>
+          <option>Sort</option>
+          <option>Terrain</option> 
+          <option>Ressource</option>
+          
+        </select>
+      </label>
+      <div id="pv-section">
+        <label>PV <input type="number" id="pv" min="0" value="0" /></label>
+      </div>
+      <div id="creature-type-section"> 
+        <label>Type de Créature <input type="text" id="creatureType" placeholder="ex: Dragon, Humain" /></label>
+      </div>
+      <label>ID de la carte <input type="text" id="idCarte" /></label>
+      <label>Auteur de l'illustration <input type="text" id="auteur" /></label>
+      <label>Couleur
+        <select id="couleur">
+          <option>Blanc</option>
+          <option>Bleu</option>
+          <option>Jaune</option>
+          <option>Noir</option>
+          <option>Rouge</option>
+          <option>Vert</option>
+        </select>
+      </label>
+      <label>Template
+        <select id="template">
+          <option value="standard">Standard</option>
+          <option value="gold">Dorée</option>
+          <option value="fullart">Full Art</option>
+        </select>
+      </label>
+      
+      <label>Description <textarea id="description"></textarea></label>
+      <label>Rareté
+        <select id="rarete">
+          <option value="COMMON">COMMON</option>
+          <option value="UNCOMMON">UNCOMMON</option>
+          <option value="RARE">RARE</option>
+          <option value="LEGENDARY">LEGENDARY</option>
+        </select>
+      </label>
+    </form>
+    <div id="passifs-container"></div>
+    <div id="attaques-container"></div>
+    <button id="add-passif-btn" onclick="ajouterPassif()">Ajouter un passif</button>
+    <button id="add-attack-btn" onclick="ajouterAttaque()">Ajouter une attaque</button>
+    <button onclick="telechargerImage()">Télécharger PNG de la carte</button>
+  </div>
+
+  <canvas id="carte" width="1200" height="1800"></canvas>
+
+  <div class="card-management">
+    <h3>Gestion des cartes</h3>
+    <button onclick="sauvegarderCarte()">Sauvegarder la carte</button>
+    <button onclick="exporterToutesCartes()">Exporter les données</button>
+    <label>Importer les données (JSON)</label>
+    <input type="file" id="importCartes" accept=".json">
+
+    <div class="form-group">
+      <label>Rechercher par nom
+        <input type="text" id="searchCarte" placeholder="Nom de la carte..." />
+      </label>
+    </div>
+
+    <div class="form-group">
+      <label>Filtrer par type
+        <select id="filterType">
+          <option value="Tous">Tous</option>
+          <option>Créature</option>
+          <option>Objet</option>
+          <option>Sort</option>
+          <option>Terrain</option>
+          <option>Ressource</option>
+          
+        </select>
+      </label>
+    </div>
+
+    <div class="form-group">
+      <label>Filtrer par couleur
+        <select id="filterCouleur">
+          <option value="Toutes">Toutes</option>
+          <option>Blanc</option>
+          <option>Bleu</option>
+          <option>Jaune</option>
+          <option>Noir</option>
+          <option>Rouge</option>
+          <option>Vert</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="form-group">
+      <label>Trier par
+        <select id="sortCartes">
+          <option value="nom">Nom</option>
+          <option value="idCarte">ID</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="listeCartes">
+      <p>Cartes sauvegardées :</p>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("carte");
+    const ctx = canvas.getContext("2d");
+    const cardForm = document.getElementById("card-creator-form");
+    const attaquesContainer = document.getElementById("attaques-container");
+    const passifsContainer = document.getElementById("passifs-container");
+    
+    let imageCarte = null;
+    let currentCardId = null;
+
+    const VERSION_RENDU = "0.5";
+
+    let cartesStockees = [];
+
+    const couleursFond = {
+      Blanc: ["#F8F9FA", "#DEE2E6"],
+      Bleu: ["#A3D0FF", "#4A90E2"],
+      Jaune: ["#FFF9C4", "#FBC02D"],
+      Noir: ["#495057", "#212529"],
+      Rouge: ["#FFCDD2", "#D32F2F"],
+      Vert: ["#C8E6C9", "#388E3C"]
+    };
+
+    const couleurSymboles = {
+        'W': '#F8F9FA', 'B': '#4A90E2', 'J': '#FBC02D',
+        'N': '#212529', 'R': '#D32F2F', 'V': '#388E3C'
+    };
+
+    const raretes = {
+      COMMON: "#ADB5BD",
+      UNCOMMON: "#50C878",
+      RARE: "#4A90E2",
+      LEGENDARY: "#FFD700"
+    };
+
+    function drawRoundedRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+    
+    function drawDivider(ctx, y) {
+        const x = 100;
+        const width = canvas.width - 200;
+        ctx.save();
+        ctx.shadowColor = 'black';
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 2;
+        const grad = ctx.createLinearGradient(x, y, x + width, y);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.5, 'rgba(255,255,255,0.7)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + width, y);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function chargerImageDepuisChemin(cardId) {
+        if (!cardId) {
+            imageCarte = null;
+            miseAJour();
+            return;
+        }
+        const img = new Image();
+        img.onload = () => {
+            imageCarte = img;
+            miseAJour();
+        };
+        img.onerror = () => {
+            console.warn("Image non trouvée pour l'ID:", cardId);
+            imageCarte = null;
+            miseAJour();
+        };
+        img.src = `assets/images/${cardId.replace('#', '')}.jpg`;
+    }
+
+    const wrapText = (text, x, y, maxWidth, lineHeight, color = "black") => {
+      ctx.fillStyle = color;
+      const lines = text.split("\n");
+      let currentY = y;
+      for (let i = 0; i < lines.length; i++) {
+        const words = lines[i].split(" ");
+        let line = "";
+        for (let n = 0; n < words.length; n++) {
+          const testLine = line + words[n] + " ";
+          const metrics = ctx.measureText(testLine);
+          const testWidth = metrics.width;
+          if (testWidth > maxWidth && n > 0) {
+            ctx.fillText(line, x, currentY);
+            line = words[n] + " ";
+            currentY += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        ctx.fillText(line, x, currentY);
+        currentY += lineHeight;
+      }
+      return currentY - y;
+    };
+
+    const drawCostSymbols = (costString, startX, startY, symbolSize = 30, padding = 5, alignRight = false) => {
+        if (!costString) return startX;
+
+        const costParts = costString.toUpperCase().match(/(\d*[WBNRVJ])|(\d+)|(X)/g) || [];
+        
+        let positions = [];
+        let totalWidth = 0;
+
+        costParts.forEach(part => {
+            const coloredMatch = part.match(/(\d*)?([WBNRVJ])/);
+            if (coloredMatch && isNaN(part)) {
+                const quantity = parseInt(coloredMatch[1] || 1);
+                for (let i = 0; i < quantity; i++) {
+                    positions.push({ type: 'colored', value: coloredMatch[2] });
+                    totalWidth += symbolSize + padding;
+                }
+            } else {
+                positions.push({ type: 'generic', value: part });
+                totalWidth += symbolSize + padding;
+            }
+        });
+        if (totalWidth > 0) totalWidth -= padding;
+
+        let currentX = alignRight ? startX - totalWidth : startX;
+
+        positions.forEach(cost => {
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 5;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = 2;
+
+            if (cost.type === 'generic') {
+                ctx.fillStyle = '#CCCCCC';
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(currentX + symbolSize / 2, startY + symbolSize / 2, symbolSize / 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.restore();
+                ctx.fillStyle = 'black';
+                ctx.font = `bold ${symbolSize * 0.7}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(cost.value, currentX + symbolSize / 2, startY + symbolSize / 2 + 1);
+            } else { 
+                const color = couleurSymboles[cost.value];
+                if (color) {
+                    ctx.fillStyle = color;
+                    ctx.strokeStyle = 'black';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(currentX + symbolSize / 2, startY + symbolSize / 2, symbolSize / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+            ctx.textAlign = 'start';
+            ctx.textBaseline = 'alphabetic';
+            currentX += symbolSize + padding;
+        });
+
+        return currentX;
+    };
+
+    const measureTextHeight = (text, maxWidth, lineHeight, fontSize, context) => {
+        const tempCtx = context || ctx;
+        tempCtx.font = `${fontSize}px 'Segoe UI', sans-serif`;
+        let totalHeight = 0;
+        const paragraphs = text.split("\n");
+        paragraphs.forEach(paragraph => {
+            const words = paragraph.split(" ");
+            let currentLine = "";
+            let paragraphLines = 0;
+            if (words.length === 0 || (words.length === 1 && words[0].trim() === "")) {
+                paragraphLines = 1;
+            } else {
+                for (let n = 0; n < words.length; n++) {
+                    const testLine = currentLine + words[n] + " ";
+                    const metrics = tempCtx.measureText(testLine);
+                    if (metrics.width > maxWidth && n > 0) {
+                        paragraphLines++;
+                        currentLine = words[n] + " ";
+                    } else {
+                        currentLine = testLine;
+                    }
+                }
+                if (currentLine.trim().length > 0) {
+                    paragraphLines++;
+                }
+            }
+            totalHeight += paragraphLines * lineHeight;
+        });
+        return totalHeight;
+    };
+
+
+    const miseAJour = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const couleur = document.getElementById("couleur").value;
+      const template = document.getElementById("template").value;
+      const typeCarte = document.getElementById("type").value;
+      const creatureType = document.getElementById("creatureType").value;
+      const coutBase = document.getElementById("coutBase").value || "0";
+      const nomText = document.getElementById("nom").value || "Nom de carte";
+      const pv = document.getElementById("pv").value;
+      const idCarte = document.getElementById("idCarte").value;
+
+      const isRessource = typeCarte === "Ressource";
+
+      const [c1, c2] = couleursFond[couleur];
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+
+      // --- BACKGROUND & IMAGE DRAWING ---
+      const isFullArtTemplate = template === 'fullart';
+
+      // 1. Draw the base background (jeton border or card color)
+      if (template === "gold") {
+        const goldGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        goldGrad.addColorStop(0, '#F0E68C');
+        goldGrad.addColorStop(0.25, '#FFD700');
+        goldGrad.addColorStop(0.5, '#DAA520');
+        goldGrad.addColorStop(0.75, '#B8860B');
+        goldGrad.addColorStop(1, '#8B4513');
+        ctx.fillStyle = goldGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else { // This handles standard and full-art non-gold cards
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // 2. Draw the image on top
+      if (imageCarte) {
+        if (isFullArtTemplate) {
+            ctx.save();
+            // This will draw the image for other full-art cards (unclipped)
+            ctx.drawImage(imageCarte, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+        } else {
+            // Standard card image box
+            const imgX = 120, imgY = 300, imgWidth = 960, imgHeight = 580;
+            ctx.drawImage(imageCarte, imgX, imgY, imgWidth, imgHeight);
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 10;
+            ctx.strokeRect(imgX, imgY, imgWidth, imgHeight);
+        }
+      }
+      // --- END BACKGROUND & IMAGE DRAWING ---
+
+      let textColor = "white";
+      if (template !== 'fullart' && (couleur === "Jaune" || couleur === "Blanc")) {
+          textColor = "black";
+      }
+
+      ctx.fillStyle = textColor;
+      ctx.font = "bold 60px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(nomText, canvas.width / 2, 210);
+
+      ctx.font = "30px Arial";
+      let typeText = typeCarte;
+      if (typeCarte === "Créature" && creatureType) {
+          typeText += ` - ${creatureType}`;
+      }
+      ctx.fillText(typeText, canvas.width / 2, 250);
+      ctx.textAlign = "start";
+
+      if (typeCarte === "Créature") {
+        ctx.fillStyle = "red";
+        ctx.font = "bold 60px Arial";
+        ctx.fillText("❤️" + pv, 150, 130);
+      }
+      
+      if (!isRessource) { // Only draw cost symbols if not a resource or token card
+        drawCostSymbols(coutBase, canvas.width - 69 - 20, 90, 50, 10, true);
+      }
+      
+      let currentY = 920;
+      if (!isRessource) {
+          drawDivider(ctx, currentY - 20); // Draw divider above effects
+          currentY += 20; // Add some space after the divider
+      }
+      const contentWidth = 960;
+      const padding = 30;
+
+      const passifs = document.querySelectorAll(".passif-form");
+      passifs.forEach(el => {
+        const titre = el.querySelector(".titre").value;
+        const cout = el.querySelector(".cout").value;
+        const desc = el.querySelector(".desc").value;
+
+        if (!titre && !cout && !desc) return;
+
+        const titreEffetPassifFontSize = 42;
+        const effetPassifFontSize = 28;
+        const effetPassifLineHeight = 30;
+        const textStartX = 120 + padding;
+        const textMaxWidth = contentWidth - 2 * padding;
+
+        let headerHeight = titreEffetPassifFontSize * 1.2;
+        const descriptionEffetPassifHeight = measureTextHeight(desc, textMaxWidth, effetPassifLineHeight, effetPassifFontSize, ctx);
+        const effetPassifBoxHeight = Math.max(140, headerHeight + descriptionEffetPassifHeight + 2 * padding);
+
+        ctx.fillStyle = "rgba(230, 240, 250, 0.8)";
+        drawRoundedRect(ctx, 120, currentY, contentWidth, effetPassifBoxHeight, 30);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(100, 100, 150, 0.5)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "black";
+        let effectTitleX = textStartX;
+        if (cout) {
+            effectTitleX = drawCostSymbols(cout, textStartX, currentY + padding + (titreEffetPassifFontSize * 0.5) - (40/2), 40, 6);
+        }
+        ctx.font = `bold ${titreEffetPassifFontSize}px Arial`;
+        ctx.fillText(titre, effectTitleX + (cout ? 10 : 0), currentY + padding + titreEffetPassifFontSize * 0.75);
+
+        ctx.font = `${effetPassifFontSize}px Arial`;
+        wrapText(desc, textStartX, currentY + padding + headerHeight + 20, textMaxWidth, effetPassifLineHeight);
+
+        currentY += effetPassifBoxHeight + 20;
+      });
+
+      const attaques = document.querySelectorAll(".attaque-form");
+      if (typeCarte === "Créature" && !isRessource) { // Only for creatures and not resources
+        attaques.forEach((el, i) => {
+          const titre = el.querySelector(".titre").value;
+          const cout = el.querySelector(".cout").value;
+          const desc = el.querySelector(".desc").value;
+          const degats = el.querySelector(".degats").value;
+
+          if (!titre && !cout && !desc && !degats) return;
+
+          const attackTitleFontSize = 42;
+          const attackDescFontSize = 28;
+          const attackDescLineHeight = 30;
+          const textStartX = 120 + padding;
+          const textMaxWidth = contentWidth - 2 * padding;
+
+          let headerHeight = attackTitleFontSize * 1.2;
+          const descriptionAttackHeight = measureTextHeight(desc, textMaxWidth, attackDescLineHeight, attackDescFontSize, ctx);
+          const attackBoxHeight = Math.max(140, headerHeight + descriptionAttackHeight + 2 * padding);
+
+          ctx.fillStyle = "rgba(200,200,200,0.7)";
+          drawRoundedRect(ctx, 120, currentY, contentWidth, attackBoxHeight, 30);
+          ctx.fill();
+
+          ctx.fillStyle = "black";
+          let costAndTitleX = textStartX;
+          if (cout) {
+              costAndTitleX = drawCostSymbols(cout, textStartX, currentY + padding + (attackTitleFontSize * 0.5) - (40/2), 40, 6);
+          }
+          ctx.font = `bold ${attackTitleFontSize}px Arial`;
+          ctx.fillText(titre, costAndTitleX + (cout ? 10 : 0), currentY + padding + attackTitleFontSize * 0.75);
+
+          if (degats) {
+            ctx.font = "bold 40px Arial";
+            ctx.textAlign = "right";
+            ctx.fillText(degats + " DMG", 120 + contentWidth - padding, currentY + padding + attackTitleFontSize * 0.75);
+            ctx.textAlign = "start";
+          }
+
+          ctx.font = `${attackDescFontSize}px Arial`;
+          wrapText(desc, textStartX, currentY + padding + headerHeight + 20, textMaxWidth, attackDescLineHeight);
+
+          currentY += attackBoxHeight + 20;
+        });
+      }
+      
+      let descriptionTextToRender = document.getElementById("description").value;
+
+      // Add fixed resource text below the image for Resource cards
+      if (isRessource) {
+          const resourceText = `Incliner cette carte pour générer une ressource ${couleur.toLowerCase()}.`;
+          
+          // Draw background for the resource text
+          const textMetrics = ctx.measureText(resourceText);
+          const textLineHeight = 40; // Line height for wrapText
+          const textTotalHeight = measureTextHeight(resourceText, 900, textLineHeight, 36, ctx);
+
+          // Calculate background dimensions
+          const bgPaddingX = 100; // Horizontal padding inside the background (increased significantly)
+          const bgPaddingY = 20; // Vertical padding inside the background
+          const rectX = (canvas.width - 900) / 2 - bgPaddingX; // Center and add padding
+          const rectWidth = 900 + bgPaddingX * 2; // Increased width
+          const rectHeight = textTotalHeight + bgPaddingY * 2;
+          const rectY = currentY + 20; // Start drawing background a bit below currentY
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.7)"; // White background with some transparency
+          drawRoundedRect(ctx, rectX, rectY, rectWidth, rectHeight, 10);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.3)"; // Light border
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Draw the resource text, vertically centered within its background
+          ctx.fillStyle = textColor;
+          ctx.textAlign = "center";
+          wrapText(resourceText, canvas.width/2, rectY + (rectHeight - textTotalHeight) / 2 + (36 / 2) + 10, 900, textLineHeight, "black");
+          ctx.textAlign = "start";
+
+          // Update currentY to be after this resource text block
+          currentY = rectY + rectHeight + 20; 
+
+          // Draw divider before the user-defined description for resource cards
+          drawDivider(ctx, currentY); // Use the currentY after the resource text block
+          currentY = 1500; // Then set currentY for the description to the bottom
+      }
+
+      if(descriptionTextToRender){
+        const descY = 1520;
+        const dividerY = 1480;
+        const maxDescHeight = 1630 - descY - 10; // Max height before hitting rarity
+        const textMaxWidth = 900;
+        const initialFontSize = 28;
+        const minFontSize = 18;
+
+        drawDivider(ctx, dividerY);
+
+        let finalFontSize = initialFontSize;
+        let finalLineHeight;
+
+        // Loop downwards from the initial font size to find one that fits
+        for (let fs = initialFontSize; fs >= minFontSize; fs--) {
+            finalFontSize = fs;
+            finalLineHeight = Math.round(fs * 1.15);
+            const measuredHeight = measureTextHeight(descriptionTextToRender, textMaxWidth, finalLineHeight, finalFontSize, ctx);
+            
+            if (measuredHeight <= maxDescHeight) {
+                break; // This font size fits
+            }
+        }
+
+        ctx.font = `italic ${finalFontSize}px 'Segoe UI', sans-serif`;
+        ctx.fillStyle = textColor;
+        ctx.textAlign = "center";
+        wrapText(descriptionTextToRender, canvas.width/2, descY, textMaxWidth, finalLineHeight, textColor);
+        ctx.textAlign = "start";
+      }
+
+      const fixedRareteY = 1630;
+      if (!isRessource) { // Only draw rarity if not a resource or token card
+        const rarete = document.getElementById("rarete").value;
+        ctx.fillStyle = raretes[rarete];
+        ctx.globalAlpha = 0.8;
+        drawRoundedRect(ctx, 450, fixedRareteY, 300, 60, 30);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "white";
+        ctx.stroke();
+        ctx.font = "bold 30px Ribeye, cursive";
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.strokeText(rarete, 600, fixedRareteY + 40);
+        ctx.fillText(rarete, 600, fixedRareteY + 40);
+        ctx.textAlign = "start";
+      }
+
+      ctx.fillStyle = textColor;
+      ctx.font = "22px 'Segoe UI', sans-serif";
+      ctx.fillText("Illus. : " + (document.getElementById("auteur").value || "Inconnu"), 100, 1720);
+      ctx.textAlign = "right";
+      if (!isRessource) {
+          ctx.fillText(idCarte || "#001", canvas.width - 100, 1720);
+      }
+      ctx.textAlign = "start";
+
+      const icone = new Image();
+      icone.src = "assets/26_icon.png";
+      icone.onload = () => ctx.drawImage(icone, canvas.width/2 - 30, 1700, 60, 60);
+    };
+
+    const ajouterAttaque = () => {
+      const div = document.createElement("div");
+      div.className = "attaque-form";
+      div.innerHTML = `
+        <h4>Attaque</h4>
+        <button type="button" class="btn-danger" onclick="this.parentNode.remove();miseAJour();">Supprimer</button>
+        <div class="form-group"><label>Titre: <input class="titre" type="text" /></label></div>
+        <div class="form-group"><label>Coût (ex: 1W 2R, V): <input class="cout" type="text" placeholder="ex: 1W 2R, V" /></label></div>
+        <div class="form-group"><label>Dégâts: <input class="degats" type="text" placeholder="ex: 5" /></label></div>
+        <div class="form-group"><label>Description: <textarea class="desc"></textarea></label></div>
+      `;
+      attaquesContainer.appendChild(div);
+      Array.from(div.querySelectorAll("input, textarea")).forEach(input => {
+        input.addEventListener("input", miseAJour);
+      });
+      miseAJour();
+    };
+    
+    const ajouterPassif = () => {
+      const div = document.createElement("div");
+      div.className = "passif-form";
+      div.innerHTML = `
+        <h4>Effet Passif</h4>
+        <button type="button" class="btn-danger" onclick="this.parentNode.remove();miseAJour();">Supprimer</button>
+        <div class="form-group"><label>Titre: <input class="titre" type="text" value="Effet Passif" /></label></div>
+        <div class="form-group"><label>Coût (ex: 1W 2R, V): <input class="cout" type="text" placeholder="ex: 1W 2R, V" /></label></div>
+        <div class="form-group"><label>Description: <textarea class="desc"></textarea></label></div>
+      `;
+      passifsContainer.appendChild(div);
+      Array.from(div.querySelectorAll("input, textarea")).forEach(input => {
+        input.addEventListener("input", miseAJour);
+      });
+      miseAJour();
+    };
+
+    const telechargerImage = () => {
+      const link = document.createElement("a");
+      link.download = "carte.png";
+      link.href = canvas.toDataURL();
+      link.click();
+    };
+
+    const obtenirDonneesCarte = () => {
+      const typeCarte = document.getElementById("type").value;
+      const isRessource = typeCarte === "Ressource";
+
+      let attaques = [];
+      let passifs = [];
+      let idCarte = document.getElementById("idCarte").value;
+      let description = document.getElementById("description").value;
+
+      if (isRessource) {
+          idCarte = document.getElementById("couleur").value;
+          // Description is now user-editable, so we don't force a value here
+      } else {
+          attaques = Array.from(document.querySelectorAll(".attaque-form")).map(el => ({
+            titre: el.querySelector(".titre").value,
+            cout: el.querySelector(".cout").value,
+            degats: el.querySelector(".degats").value,
+            desc: el.querySelector(".desc").value
+          }));
+          
+          passifs = Array.from(document.querySelectorAll(".passif-form")).map(el => ({
+            titre: el.querySelector(".titre").value,
+            cout: el.querySelector(".cout").value,
+            desc: el.querySelector(".desc").value
+          }));
+      }
+
+      return {
+        version: VERSION_RENDU,
+        nom: document.getElementById("nom").value,
+        coutBase: document.getElementById("coutBase").value,
+        type: typeCarte,
+        pv: document.getElementById("pv").value,
+        creatureType: document.getElementById("creatureType").value,
+        idCarte: idCarte,
+        auteur: document.getElementById("auteur").value,
+        couleur: document.getElementById("couleur").value,
+        template: document.getElementById("template").value,
+        description: description,
+        rarete: document.getElementById("rarete").value,
+        attaques: attaques,
+        passifs: passifs,
+      };
+    };
+
+    const chargerDonneesCarte = (idCarte) => {
+      const donnees = cartesStockees.find(c => c.idCarte === idCarte);
+      if (!donnees) return;
+      
+      nouvelleCarte();
+
+      document.getElementById("nom").value = donnees.nom || "";
+      document.getElementById("coutBase").value = donnees.coutBase || "0";
+      document.getElementById("type").value = donnees.type || "Créature";
+      document.getElementById("pv").value = donnees.pv || 0;
+      document.getElementById("creatureType").value = donnees.creatureType || "";
+      document.getElementById("auteur").value = donnees.auteur || "";
+      document.getElementById("couleur").value = donnees.couleur || "Blanc";
+      document.getElementById("template").value = donnees.template || "standard";
+      document.getElementById("rarete").value = donnees.rarete || "COMMON";
+      currentCardId = donnees.idCarte;
+
+      // Set ID and Description based on card type
+      if (donnees.type === "Ressource") {
+          document.getElementById("idCarte").value = donnees.couleur;
+          document.getElementById("idCarte").readOnly = true;
+          document.getElementById("description").value = donnees.description || ""; // Load saved description
+          document.getElementById("description").readOnly = false; // Make it editable
+          document.getElementById("template").value = "fullart";
+          document.getElementById("template").disabled = true;
+      } else {
+          document.getElementById("idCarte").value = donnees.idCarte || "";
+          document.getElementById("idCarte").readOnly = false;
+          document.getElementById("description").value = donnees.description || "";
+          document.getElementById("description").readOnly = false;
+          document.getElementById("template").disabled = false;
+      }
+
+      const imagePath = `assets/images/${donnees.idCarte.replace('#', '')}.jpg`;
+      chargerImageDepuisChemin(donnees.idCarte);
+
+
+      attaquesContainer.innerHTML = "";
+      (donnees.attaques || []).forEach(attaque => {
+        ajouterAttaque();
+        const dernierForm = attaquesContainer.lastElementChild;
+        dernierForm.querySelector(".titre").value = attaque.titre || "";
+        dernierForm.querySelector(".cout").value = attaque.cout || "";
+        dernierForm.querySelector(".degats").value = attaque.degats || "";
+        dernierForm.querySelector(".desc").value = attaque.desc || "";
+      });
+      
+      passifsContainer.innerHTML = "";
+      (donnees.passifs || []).forEach(passif => {
+        ajouterPassif();
+        const dernierForm = passifsContainer.lastElementChild;
+        dernierForm.querySelector(".titre").value = passif.titre || "";
+        dernierForm.querySelector(".cout").value = passif.cout || "";
+        dernierForm.querySelector(".desc").value = passif.desc || "";
+      });
+
+      togglePvAndAttacks();
+    };
+    
+    const nouvelleCarte = () => {
+        cardForm.reset();
+        currentCardId = null;
+        attaquesContainer.innerHTML = "";
+        passifsContainer.innerHTML = "";
+        imageCarte = null;
+        document.getElementById("idCarte").readOnly = false;
+        document.getElementById("description").readOnly = false;
+        document.getElementById("template").disabled = false; // Ensure template is editable by default
+        togglePvAndAttacks();
+    }
+
+    const sauvegarderCarte = () => {
+      const donnees = obtenirDonneesCarte();
+      const nom = donnees.nom || "Carte sans nom";
+      const id = donnees.idCarte;
+
+      if (!id) {
+          alert("L'ID de la carte est obligatoire.");
+          return;
+      }
+
+      const index = cartesStockees.findIndex(c => c.idCarte === currentCardId);
+
+      if (index >= 0) {
+        cartesStockees[index] = donnees;
+      } else {
+        cartesStockees.push(donnees);
+      }
+      
+      currentCardId = id;
+      localStorage.setItem('tcg_cartes', JSON.stringify(cartesStockees));
+      mettreAJourListeCartes();
+      alert(`Carte "${nom}" sauvegardée !`);
+    };
+
+    const supprimerCarte = (idCarte, nom) => {
+      if (confirm(`Voulez-vous vraiment supprimer la carte "${nom}" (${idCarte}) ?`)) {
+        cartesStockees = cartesStockees.filter(c => c.idCarte !== idCarte);
+        localStorage.setItem('tcg_cartes', JSON.stringify(cartesStockees));
+        mettreAJourListeCartes();
+      }
+    };
+
+    const exporterToutesCartes = () => {
+      const dataStr = JSON.stringify(cartesStockees, null, 2);
+      const dataBlob = new Blob([dataStr], {type: 'application/json'});
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `tcg_cartes_final.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+
+    const mettreAJourListeCartes = () => {
+      const liste = document.getElementById("listeCartes");
+      const searchTerm = document.getElementById("searchCarte").value.toLowerCase();
+      const filterType = document.getElementById("filterType").value;
+      const filterCouleur = document.getElementById("filterCouleur").value;
+      const sortKey = document.getElementById("sortCartes").value;
+
+      let cartesFiltrees = cartesStockees.filter(carte => {
+        const matchesSearch = (carte.nom || '').toLowerCase().includes(searchTerm);
+        const matchesType = filterType === "Tous" || (carte.type === filterType);
+        const matchesCouleur = filterCouleur === "Toutes" || (carte.couleur === filterCouleur);
+        return matchesSearch && matchesType && matchesCouleur;
+      });
+
+      cartesFiltrees.sort((a, b) => {
+        const valA = a[sortKey] || '';
+        const valB = b[sortKey] || '';
+
+        if (sortKey === 'idCarte') {
+          const numA = parseInt(valA.replace('#', ''));
+          const numB = parseInt(valB.replace('#', ''));
+          if (!isNaN(numA) && !isNaN(numB)) {
+            return numA - numB;
+          }
+        }
+        
+        if (valA < valB) return -1;
+        if (valA > valB) return 1;
+        return 0;
+      });
+
+      if (cartesFiltrees.length === 0) {
+        liste.innerHTML = "<p>Aucune carte sauvegardée.</p>";
+        return;
+      }
+
+      let html = "<p>Cartes sauvegardées :</p>";
+      cartesFiltrees.forEach(carte => {
+        const safeNom = JSON.stringify(carte.nom || '');
+        const safeId = JSON.stringify(carte.idCarte || '');
+        html += `
+          <div class="carte-item">
+            <span class="carte-nom" onclick='chargerDonneesCarte(${safeId})'>
+              ${carte.nom}
+            </span>
+            <div class="carte-actions">
+                <span class="carte-id">${carte.idCarte}</span>
+                <button onclick='supprimerCarte(${safeId}, ${safeNom})' class="btn-danger">×</button>
+            </div>
+          </div>
+        `;
+      });
+      liste.innerHTML = html;
+    };
+
+    const togglePvAndAttacks = () => {
+      const typeCarte = document.getElementById("type").value;
+      const pvSection = document.getElementById("pv-section");
+      const creatureTypeSection = document.getElementById("creature-type-section");
+      const attaquesContainer = document.getElementById("attaques-container");
+      const addAttackBtn = document.getElementById("add-attack-btn");
+      const idCarteInput = document.getElementById("idCarte");
+      const descriptionInput = document.getElementById("description");
+      const couleurSelect = document.getElementById("couleur");
+      const templateSelect = document.getElementById("template");
+
+      const isCreature = typeCarte === "Créature";
+      const isRessource = typeCarte === "Ressource";
+
+      const coutBaseLabel = document.getElementById("coutBase").parentElement;
+      const rareteLabel = document.getElementById("rarete").parentElement;
+      const templateLabel = document.getElementById("template").parentElement;
+
+      pvSection.style.display = isCreature ? "block" : "none";
+      creatureTypeSection.style.display = isCreature ? "block" : "none";
+      attaquesContainer.style.display = isCreature ? "block" : "none";
+      addAttackBtn.style.display = isCreature ? "block" : "none";
+      
+      if (!isCreature) {
+          attaquesContainer.innerHTML = '';
+      }
+
+      if (isRessource) {
+          idCarteInput.value = couleurSelect.value;
+          idCarteInput.readOnly = true;
+          // Hide other sections not relevant for resources
+          pvSection.style.display = "none";
+          creatureTypeSection.style.display = "none";
+          attaquesContainer.style.display = "none";
+          addAttackBtn.style.display = "none";
+          passifsContainer.innerHTML = ''; // Clear passives for resources
+          document.getElementById("add-passif-btn").style.display = "none"; // Hide add passif button
+          if (coutBaseLabel) coutBaseLabel.style.display = "none";
+          if (rareteLabel) rareteLabel.style.display = "none";
+          if (templateSelect) {
+              templateSelect.value = "fullart";
+              templateSelect.disabled = true;
+          }
+      } else {
+          idCarteInput.readOnly = false;
+          // Restore add passif button visibility
+          document.getElementById("add-passif-btn").style.display = "block";
+          if (coutBaseLabel) coutBaseLabel.style.display = "block";
+          if (rareteLabel) rareteLabel.style.display = "block";
+          if (templateSelect) {
+              templateSelect.disabled = false;
+              templateSelect.style.display = "block";
+          }
+      }
+
+      miseAJour();
+    };
+
+    // --- Initialisation et Événements ---
+    
+    // Charger les données depuis le localStorage au démarrage
+    const savedCards = localStorage.getItem('tcg_cartes');
+    if (savedCards) {
+        cartesStockees = JSON.parse(savedCards);
+    }
+    
+    document.getElementById("type").addEventListener("change", togglePvAndAttacks);
+    document.getElementById("couleur").addEventListener("change", () => {
+        if (document.getElementById("type").value === "Ressource") {
+            document.getElementById("idCarte").value = document.getElementById("couleur").value;
+        }
+        miseAJour();
+    });
+
+    document.querySelectorAll("#card-creator-form input, #card-creator-form select, #card-creator-form textarea").forEach(el => {
+      el.addEventListener("input", miseAJour);
+    });
+
+    document.getElementById("idCarte").addEventListener("input", (e) => chargerImageDepuisChemin(e.target.value));
+
+    document.getElementById("searchCarte").addEventListener("input", mettreAJourListeCartes);
+    document.getElementById("filterType").addEventListener("change", mettreAJourListeCartes);
+    document.getElementById("filterCouleur").addEventListener("change", mettreAJourListeCartes);
+    document.getElementById("sortCartes").addEventListener("change", mettreAJourListeCartes);
+
+    document.getElementById("importCartes").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          try {
+            const cartesImportees = JSON.parse(event.target.result);
+            if (Array.isArray(cartesImportees)) {
+              cartesStockees = cartesImportees;
+              localStorage.setItem('tcg_cartes', JSON.stringify(cartesStockees));
+              mettreAJourListeCartes();
+              alert(`${cartesStockees.length} cartes importées avec succès !`);
+            }
+          } catch (err) {
+            alert("Erreur lors de l'import : fichier JSON invalide.");
+            console.error(err);
+          }
+        };
+        reader.readAsText(file);
+      }
+    });
+
+    // Appels initiaux
+    mettreAJourListeCartes();
+    nouvelleCarte();
+  </script>
+</body>
+</html>
